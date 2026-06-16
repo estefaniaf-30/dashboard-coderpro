@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CoderPro Membresías</title>
+  <style>
+    /* ── Variables de color ───────────────────────────── */
+    :root {
+      --canvas:   #F8F2E8;
+      --black:    #171717;
+      --dark-org: #260700;
+      --orange:   #FF632B;
+      --yellow:   #FE872D;
+      --pink:     #FE64A3;
+      --white:    #ffffff;
+      --green:    #22c55e;
+      --amber:    #f59e0b;
+      --red:      #ef4444;
+      --gray:     #6b7280;
+      --border:   #e5e7eb;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--canvas);
+      color: var(--black);
+      min-height: 100vh;
+    }
+
+    /* ── LOGIN ────────────────────────────────────────── */
+    #login-screen {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .login-card {
+      background: var(--white);
+      border-radius: 16px;
+      padding: 40px 36px;
+      width: 100%;
+      max-width: 380px;
+      box-shadow: 0 8px 32px rgba(38,7,0,0.12);
+      text-align: center;
+    }
+
+    .login-card .logo {
+      width: 52px; height: 52px;
+      background: var(--dark-org);
+      border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 20px;
+      font-size: 26px;
+    }
+
+    .login-card h1 {
+      font-size: 22px; font-weight: 700;
+      color: var(--dark-org); margin-bottom: 4px;
+    }
+
+    .login-card p {
+      color: var(--gray); font-size: 13px; margin-bottom: 28px;
+    }
+
+    .input-wrap { position: relative; margin-bottom: 16px; }
+
+    .input-wrap input {
+      width: 100%;
+      padding: 12px 44px 12px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 15px;
+      outline: none;
+      transition: border-color .2s;
+      background: var(--canvas);
+    }
+
+    .input-wrap input:focus { border-color: var(--orange); }
+
+    .input-wrap .eye {
+      position: absolute; right: 12px; top: 50%;
+      transform: translateY(-50%);
+      cursor: pointer; font-size: 18px; user-select: none;
+    }
+
+    .btn-login {
+      width: 100%;
+      padding: 13px;
+      background: var(--orange);
+      color: var(--white);
+      border: none; border-radius: 10px;
+      font-size: 15px; font-weight: 700;
+      cursor: pointer;
+      transition: background .2s;
+      margin-top: 4px;
+    }
+
+    .btn-login:hover { background: var(--dark-org); }
+
+    .error-msg {
+      color: var(--red); font-size: 13px; margin-top: 10px;
+      display: none;
+    }
+
+    /* ── DASHBOARD ────────────────────────────────────── */
+    #dashboard { display: none; }
+
+    /* Header */
+    .header {
+      background: var(--dark-org);
+      padding: 0 24px;
+      height: 56px;
+      display: flex; align-items: center; justify-content: space-between;
+      position: sticky; top: 0; z-index: 100;
+    }
+
+    .header-left { display: flex; align-items: center; gap: 10px; }
+    .header-left span { font-size: 20px; }
+    .header-left h2 { color: var(--white); font-size: 16px; font-weight: 700; }
+    .header-left small { color: rgba(255,255,255,0.5); font-size: 12px; margin-left: 8px; }
+
+    .header-right { display: flex; align-items: center; gap: 10px; }
+
+    .btn-logout {
+      background: rgba(255,255,255,0.12);
+      color: var(--white);
+      border: none; border-radius: 8px;
+      padding: 6px 14px; font-size: 13px;
+      cursor: pointer;
+      transition: background .2s;
+    }
+    .btn-logout:hover { background: rgba(255,255,255,0.22); }
+
+    /* Main */
+    .main { padding: 24px; max-width: 1200px; margin: 0 auto; }
+
+    /* Tarjetas */
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .card {
+      background: var(--white);
+      border-radius: 12px;
+      padding: 16px 18px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+      border-top: 4px solid;
+      cursor: default;
+    }
+
+    .card.all    { border-color: var(--orange); }
+    .card.active { border-color: var(--green);  }
+    .card.soon   { border-color: var(--amber);  }
+    .card.exp    { border-color: var(--red);    }
+
+    .card .num {
+      font-size: 32px; font-weight: 800;
+      color: var(--dark-org);
+    }
+
+    .card .lbl {
+      font-size: 12px; color: var(--gray);
+      margin-top: 2px;
+    }
+
+    /* Filtros */
+    .toolbar {
+      display: flex; gap: 10px;
+      flex-wrap: wrap; align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .toolbar input {
+      flex: 1; min-width: 200px;
+      padding: 9px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px; font-size: 13px;
+      background: var(--white);
+      outline: none;
+    }
+    .toolbar input:focus { border-color: var(--orange); }
+
+    .toolbar select {
+      padding: 9px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px; font-size: 13px;
+      background: var(--white);
+      outline: none; cursor: pointer;
+    }
+
+    .btn {
+      padding: 9px 16px;
+      border: none; border-radius: 8px;
+      font-size: 13px; font-weight: 600;
+      cursor: pointer; white-space: nowrap;
+      transition: opacity .2s;
+    }
+    .btn:hover { opacity: .85; }
+    .btn-orange { background: var(--orange); color: var(--white); }
+    .btn-dark   { background: var(--dark-org); color: var(--white); }
+    .btn-yellow { background: var(--yellow); color: var(--white); }
+    .btn-reload { background: var(--white); color: var(--dark-org); border: 1.5px solid var(--border); }
+
+    /* Tabla */
+    .table-wrap {
+      background: var(--white);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+
+    .table-scroll { overflow-x: auto; max-height: 480px; overflow-y: auto; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+
+    thead th {
+      background: var(--black); color: var(--white);
+      padding: 10px 14px; text-align: left;
+      position: sticky; top: 0; z-index: 10;
+      white-space: nowrap; font-weight: 600;
+    }
+
+    tbody tr { transition: background .1s; }
+    tbody tr:nth-child(even) { background: #fafafa; }
+    tbody tr:hover { background: #fff3ed; }
+
+    td {
+      padding: 9px 14px;
+      border-bottom: 1px solid #f0f0f0;
+      white-space: nowrap;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 10px; border-radius: 20px;
+      font-size: 11px; font-weight: 600; color: var(--white);
+      white-space: nowrap;
+    }
+
+    .badge-active  { background: var(--green); }
+    .badge-soon    { background: var(--amber); }
+    .badge-expired { background: var(--red); }
+
+    .days-ok   { color: var(--gray); }
+    .days-warn { color: var(--amber); font-weight: 600; }
+    .days-late { color: var(--red);  font-weight: 600; }
+
+    .note { text-align: center; padding: 12px; font-size: 12px; color: var(--gray); }
+
+    /* Loading */
+    #loading {
+      display: none;
+      text-align: center; padding: 60px 20px;
+    }
+
+    .spinner {
+      width: 40px; height: 40px;
+      border: 4px solid var(--border);
+      border-top-color: var(--orange);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+      margin: 0 auto 16px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .err-box {
+      display: none;
+      background: #fff1f0; border: 1px solid var(--red);
+      border-radius: 10px; padding: 16px 20px; margin-bottom: 20px;
+      color: var(--red); font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════
+     ① CONFIGURACIÓN — solo hay que tocar esta sección
+     ══════════════════════════════════════════════════ -->
+<script>
+  const CONFIG = {
+    // https://script.google.com/a/macros/coderhouse.com/s/AKfycbzRSC-qXDNVX2B-_e5-tjBzeOAIzmuEI5dq8VESez76kwb9kjsuG_hQgBvpKmhjvIxIfQ/exec
+    APPS_SCRIPT_URL: 'TU_URL_AQUI',
+    API_KEY:         'coderpro_api_ef30',
+    // Hash SHA-256 de la contraseña "efhfff30!"  (no cambiar)
+    PASSWORD_HASH:   'aeb6e9d134f3a400bc039c868f9f6fdeed5c711ed87b3ede9d728c9af6f56b31',
+  };
+</script>
+<!-- ══════════════════════════════════════════════════ -->
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="logo">🎓</div>
+    <h1>CoderPro</h1>
+    <p>Ingresá tu clave para ver el dashboard de membresías</p>
+
+    <div class="input-wrap">
+      <input type="password" id="pwd-input" placeholder="Contraseña"
+             onkeydown="if(event.key==='Enter') doLogin()" />
+      <span class="eye" onclick="togglePwd()">👁</span>
+    </div>
+
+    <button class="btn-login" onclick="doLogin()">Ingresar →</button>
+    <p class="error-msg" id="login-err">Contraseña incorrecta</p>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard">
+  <div class="header">
+    <div class="header-left">
+      <span>🎓</span>
+      <h2>CoderPro Membresías</h2>
+      <small id="last-update"></small>
+    </div>
+    <div class="header-right">
+      <button class="btn btn-reload" onclick="loadData()">↻ Actualizar</button>
+      <button class="btn-logout" onclick="doLogout()">Cerrar sesión</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="err-box" id="err-box"></div>
+
+    <!-- Tarjetas -->
+    <div class="cards">
+      <div class="card all">
+        <div class="num" id="cnt-total">—</div>
+        <div class="lbl">Total membresías</div>
+      </div>
+      <div class="card active">
+        <div class="num" id="cnt-active">—</div>
+        <div class="lbl">Activas</div>
+      </div>
+      <div class="card soon">
+        <div class="num" id="cnt-soon">—</div>
+        <div class="lbl">Por vencer (≤30 días)</div>
+      </div>
+      <div class="card exp">
+        <div class="num" id="cnt-exp">—</div>
+        <div class="lbl">Vencidas</div>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div id="loading">
+      <div class="spinner"></div>
+      <p style="color:var(--gray);font-size:13px">Leyendo el spreadsheet…</p>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="toolbar" id="toolbar" style="display:none">
+      <input type="text" id="buscar" placeholder="🔍  Buscar por nombre, email o comisión…" oninput="renderTable()" />
+      <select id="estado-filter" onchange="renderTable()">
+        <option value="">Todos los estados</option>
+        <option value="Activo">Activo</option>
+        <option value="Por vencer">Por vencer</option>
+        <option value="Vencido">Vencido</option>
+      </select>
+      <button class="btn btn-orange" onclick="exportCSV('all')">⬇ CSV Todos</button>
+      <button class="btn btn-yellow" onclick="exportCSV('Activo')">⬇ CSV Activos</button>
+      <button class="btn btn-dark"   onclick="exportCSV('Por vencer')">⬇ CSV Por vencer</button>
+    </div>
+
+    <!-- Tabla -->
+    <div class="table-wrap" id="table-wrap" style="display:none">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Nombre</th>
+              <th>Email</th>
+              <th>Comisión</th>
+              <th>Duración</th>
+              <th>Inicio</th>
+              <th>Vencimiento</th>
+              <th>Estado</th>
+              <th>Días restantes</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <p class="note" id="table-note"></p>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Estado global ────────────────────────────────────────────
+let allData = [];
+let sessionActive = false;
+
+// ── Auth ─────────────────────────────────────────────────────
+async function sha256(str) {
+  const buf = await crypto.subtle.digest('SHA-256',
+    new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf))
+    .map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function doLogin() {
+  const pwd = document.getElementById('pwd-input').value;
+  const hash = await sha256(pwd);
+
+  if (hash === CONFIG.PASSWORD_HASH) {
+    sessionStorage.setItem('auth', '1');
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('dashboard').style.display    = 'block';
+    loadData();
+  } else {
+    document.getElementById('login-err').style.display = 'block';
+    document.getElementById('pwd-input').value = '';
+    document.getElementById('pwd-input').focus();
+  }
+}
+
+function doLogout() {
+  sessionStorage.removeItem('auth');
+  location.reload();
+}
+
+function togglePwd() {
+  const inp = document.getElementById('pwd-input');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+
+// Restaurar sesión si ya estaba autenticada
+if (sessionStorage.getItem('auth') === '1') {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('dashboard').style.display    = 'block';
+}
+
+// ── Carga de datos ───────────────────────────────────────────
+async function loadData() {
+  document.getElementById('loading').style.display    = 'block';
+  document.getElementById('toolbar').style.display    = 'none';
+  document.getElementById('table-wrap').style.display = 'none';
+  document.getElementById('err-box').style.display    = 'none';
+
+  // Reiniciar contadores
+  ['cnt-total','cnt-active','cnt-soon','cnt-exp'].forEach(id =>
+    document.getElementById(id).textContent = '—');
+
+  try {
+    const url = `${CONFIG.APPS_SCRIPT_URL}?key=${CONFIG.API_KEY}`;
+    const res  = await fetch(url, { redirect: 'follow' });
+    const json = await res.json();
+
+    if (!json.ok) throw new Error(json.error || 'Error desconocido');
+
+    allData = json.data;
+
+    // Actualizar tarjetas
+    document.getElementById('cnt-total').textContent  = allData.length;
+    document.getElementById('cnt-active').textContent = allData.filter(r => r.status === 'Activo').length;
+    document.getElementById('cnt-soon').textContent   = allData.filter(r => r.status === 'Por vencer').length;
+    document.getElementById('cnt-exp').textContent    = allData.filter(r => r.status === 'Vencido').length;
+
+    const ts = new Date(json.generatedAt).toLocaleTimeString('es-AR',
+      { hour: '2-digit', minute: '2-digit' });
+    document.getElementById('last-update').textContent = `· Actualizado ${ts}`;
+
+    document.getElementById('toolbar').style.display    = 'flex';
+    document.getElementById('table-wrap').style.display = 'block';
+    renderTable();
+
+  } catch (e) {
+    const box = document.getElementById('err-box');
+    box.textContent = '⚠️ ' + e.message +
+      ' — Verificá que la URL del Apps Script esté bien configurada en index.html.';
+    box.style.display = 'block';
+  } finally {
+    document.getElementById('loading').style.display = 'none';
+  }
+}
+
+// ── Renderizar tabla con filtros ─────────────────────────────
+function renderTable() {
+  const q      = document.getElementById('buscar').value.toLowerCase();
+  const estado = document.getElementById('estado-filter').value;
+
+  const filtered = allData.filter(r => {
+    const txt = `${r.firstName} ${r.lastName} ${r.email} ${r.commission}`.toLowerCase();
+    return (!q || txt.includes(q)) && (!estado || r.status === estado);
+  });
+
+  const badgeClass = s =>
+    s === 'Activo' ? 'badge-active' : s === 'Por vencer' ? 'badge-soon' : 'badge-expired';
+
+  const daysClass = d =>
+    d < 0 ? 'days-late' : d <= 7 ? 'days-warn' : 'days-ok';
+
+  const daysText = d =>
+    d < 0 ? `Venció hace ${Math.abs(d)}d` : d === 0 ? 'Vence hoy' : `${d}d`;
+
+  document.getElementById('tbody').innerHTML = filtered.map((r, i) => `
+    <tr>
+      <td style="color:var(--gray)">${i + 1}</td>
+      <td><b>${r.firstName}</b> ${r.lastName}</td>
+      <td style="color:var(--gray)">${r.email}</td>
+      <td>${r.commission}</td>
+      <td>${r.duration}</td>
+      <td>${r.startDate}</td>
+      <td>${r.endDate}</td>
+      <td><span class="badge ${badgeClass(r.status)}">${r.status}</span></td>
+      <td class="${daysClass(r.daysLeft)}">${daysText(r.daysLeft)}</td>
+    </tr>`).join('');
+
+  document.getElementById('table-note').textContent =
+    filtered.length === 0
+      ? 'Sin resultados para este filtro.'
+      : filtered.length < allData.length
+        ? `Mostrando ${filtered.length} de ${allData.length} membresías.`
+        : `${allData.length} membresías en total.`;
+}
+
+// ── Export CSV ───────────────────────────────────────────────
+function exportCSV(filter) {
+  const rows = filter === 'all'
+    ? allData
+    : allData.filter(r => r.status === filter);
+
+  const headers = ['Nombre','Apellido','Email','Comisión','Duración',
+                   'Inicio','Vencimiento','Días restantes','Estado','Comentario'];
+  const fields  = ['firstName','lastName','email','commission','duration',
+                   'startDate','endDate','daysLeft','status','comentario'];
+
+  const esc = v => {
+    const s = String(v ?? '');
+    return (s.includes(',') || s.includes('"') || s.includes('\n'))
+      ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+
+  const csv = [headers.join(','),
+    ...rows.map(r => fields.map(f => esc(r[f])).join(','))
+  ].join('\n');
+
+  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+  const a    = document.createElement('a');
+  a.href     = URL.createObjectURL(blob);
+  a.download = filter === 'all'
+    ? 'coderpro_todas.csv'
+    : `coderpro_${filter.toLowerCase().replace(' ','_')}.csv`;
+  a.click();
+}
+
+// Cargar dashboard si ya hay sesión activa al entrar
+if (sessionStorage.getItem('auth') === '1') {
+  loadData();
+}
+</script>
+
+</body>
+</html>
