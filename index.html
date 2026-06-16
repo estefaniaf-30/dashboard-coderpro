@@ -198,6 +198,567 @@
     .btn-orange { background: var(--orange); color: var(--white); }
     .btn-dark   { background: var(--dark-org); color: var(--white); }
     .btn-yellow { background: var(--yellow); color: var(--white); }
+    .btn-exp    { background: #888; color: var(--white); }
+    .btn-sel    { background: #FE64A3; color: var(--white); gap: 4px; }
+    .btn-reload { background: var(--white); color: var(--dark-org); border: 1.5px solid var(--border); }
+
+    .table-wrap {
+      background: var(--white);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+    .table-scroll { overflow-x: auto; max-height: 480px; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead th {
+      background: var(--black); color: var(--white);
+      padding: 10px 14px; text-align: left;
+      position: sticky; top: 0; z-index: 10;
+      white-space: nowrap; font-weight: 600;
+    }
+    tbody tr:nth-child(even) { background: #fafafa; }
+    tbody tr:hover { background: #fff3ed; }
+    td { padding: 9px 14px; border-bottom: 1px solid #f0f0f0; white-space: nowrap; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 10px; border-radius: 20px;
+      font-size: 11px; font-weight: 600; color: var(--white);
+    }
+    .badge-active  { background: var(--green); }
+    .badge-soon    { background: var(--amber); }
+    .badge-expired { background: var(--red); }
+
+    .days-ok   { color: var(--gray); }
+    .days-warn { color: var(--amber); font-weight: 600; }
+    .days-late { color: var(--red);  font-weight: 600; }
+
+    .note { text-align: center; padding: 12px; font-size: 12px; color: var(--gray); }
+
+    #loading { display: none; text-align: center; padding: 60px 20px; }
+    .spinner {
+      width: 40px; height: 40px;
+      border: 4px solid var(--border);
+      border-top-color: var(--orange);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+      margin: 0 auto 16px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .err-box {
+      display: none;
+      background: #fff1f0; border: 1px solid var(--red);
+      border-radius: 10px; padding: 16px 20px; margin-bottom: 20px;
+      color: var(--red); font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+
+<script>
+  // ── CONFIGURACIÓN ────────────────────────────────────────
+  const CONFIG = {
+    GOOGLE_CLIENT_ID: '439819142058-lek34t9o7bobfap2l2vt690dhi0rqdi6.apps.googleusercontent.com',
+    ALLOWED_DOMAIN:   'coderhouse.com',
+    APPS_SCRIPT_URL:  'https://script.google.com/a/macros/coderhouse.com/s/AKfycbzRSC-qXDNVX2B-_e5-tjBzeOAIzmuEI5dq8VESez76kwb9kjsuG_hQgBvpKmhjvIxIfQ/exec',
+    API_KEY:          'coderpro_api_ef30',
+  };
+  // ─────────────────────────────────────────────────────────
+</script>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="logo">🎓</div>
+    <h1>CoderPro Dashboard</h1>
+    <p class="subtitle">Iniciá sesión con tu cuenta de Coderhouse<br>para ver el estado de las membresías</p>
+
+    <div class="google-btn-wrap" id="google-btn"></div>
+
+    <div class="login-err" id="login-err"></div>
+
+    <p class="login-footer">Solo cuentas @coderhouse.com tienen acceso</p>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard">
+  <div class="header">
+    <div class="header-left">
+      <span>🎓</span>
+      <h2>CoderPro Membresías</h2>
+      <small id="last-update"></small>
+    </div>
+    <div class="header-right">
+      <div class="user-chip" id="user-chip" style="display:none">
+        <img id="user-pic" src="" alt="" />
+        <span id="user-name"></span>
+      </div>
+      <button class="btn btn-reload" onclick="loadData()">↻ Actualizar</button>
+      <button class="btn-logout" onclick="doLogout()">Salir</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="err-box" id="err-box"></div>
+
+    <div class="cards">
+      <div class="card all">
+        <div class="num" id="cnt-total">—</div>
+        <div class="lbl">Total membresías</div>
+      </div>
+      <div class="card active">
+        <div class="num" id="cnt-active">—</div>
+        <div class="lbl">Activas</div>
+      </div>
+      <div class="card soon">
+        <div class="num" id="cnt-soon">—</div>
+        <div class="lbl">Por vencer (≤30 días)</div>
+      </div>
+      <div class="card exp">
+        <div class="num" id="cnt-exp">—</div>
+        <div class="lbl">Vencidas</div>
+      </div>
+    </div>
+
+    <div id="loading">
+      <div class="spinner"></div>
+      <p style="color:var(--gray);font-size:13px">Leyendo el spreadsheet…</p>
+    </div>
+
+    <div class="toolbar" id="toolbar" style="display:none">
+      <input type="text" id="buscar" placeholder="🔍  Buscar por nombre, email o comisión…" oninput="renderTable()" />
+      <select id="estado-filter" onchange="renderTable()">
+        <option value="">Todos los estados</option>
+        <option value="Activo">Activo</option>
+        <option value="Por vencer">Por vencer</option>
+        <option value="Vencido">Vencido</option>
+      </select>
+      <button class="btn btn-orange" onclick="exportCSV('all')">⬇ CSV Todos</button>
+      <button class="btn btn-yellow" onclick="exportCSV('Activo')">⬇ CSV Activos</button>
+      <button class="btn btn-dark"   onclick="exportCSV('Por vencer')">⬇ CSV Por vencer</button>
+      <button class="btn btn-exp"    onclick="exportCSV('Vencido')">⬇ CSV Vencidos</button>
+      <button class="btn btn-sel" id="btn-sel" style="display:none" onclick="exportSelected()">⬇ Descargar seleccionados (<span id="sel-count">0</span>)</button>
+    </div>
+
+    <div class="table-wrap" id="table-wrap" style="display:none">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:32px"><input type="checkbox" id="chk-all" title="Seleccionar todos" onchange="toggleAll(this.checked)"></th>
+              <th>#</th><th>Nombre</th><th>Email</th><th>Comisión</th>
+              <th>Duración</th><th>Inicio</th><th>Vencimiento</th>
+              <th>Estado</th><th>Días restantes</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <p class="note" id="table-note"></p>
+    </div>
+  </div>
+</div>
+
+<script>
+  let allData = [];
+  let filteredData = [];   // rows currently visible in the table
+  let selectedEmails = new Set();
+
+  // ── JWT decode (solo para leer email/name/picture) ───────
+  function parseJwt(token) {
+    const b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(b64));
+  }
+
+  // ── Callback de Google Sign-In ───────────────────────────
+  function handleCredentialResponse(response) {
+    const payload = parseJwt(response.credential);
+    const email   = payload.email || '';
+    const domain  = email.split('@')[1] || '';
+
+    if (domain !== CONFIG.ALLOWED_DOMAIN) {
+      const err = document.getElementById('login-err');
+      err.textContent = `⚠️ ${email} no tiene acceso. Solo cuentas @coderhouse.com.`;
+      err.style.display = 'block';
+      return;
+    }
+
+    // Guardar sesión
+    sessionStorage.setItem('auth',    '1');
+    sessionStorage.setItem('email',   email);
+    sessionStorage.setItem('name',    payload.name    || email);
+    sessionStorage.setItem('picture', payload.picture || '');
+
+    showDashboard();
+    loadData();
+  }
+
+  // ── Inicializar Google Sign-In ───────────────────────────
+  window.addEventListener('load', () => {
+    // Si ya hay sesión activa, ir directo al dashboard
+    if (sessionStorage.getItem('auth') === '1') {
+      showDashboard();
+      loadData();
+      return;
+    }
+
+    // Render botón de Google
+    google.accounts.id.initialize({
+      client_id: CONFIG.GOOGLE_CLIENT_ID,
+      callback:  handleCredentialResponse,
+      auto_select: false,
+    });
+
+    google.accounts.id.renderButton(
+      document.getElementById('google-btn'),
+      { theme: 'outline', size: 'large', text: 'signin_with', shape: 'rectangular', width: 280 }
+    );
+  });
+
+  // ── Mostrar dashboard ────────────────────────────────────
+  function showDashboard() {
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('dashboard').style.display    = 'block';
+
+    const name    = sessionStorage.getItem('name')    || '';
+    const picture = sessionStorage.getItem('picture') || '';
+    const chip    = document.getElementById('user-chip');
+
+    if (name) {
+      document.getElementById('user-name').textContent = name.split(' ')[0];
+      if (picture) document.getElementById('user-pic').src = picture;
+      chip.style.display = 'flex';
+    }
+  }
+
+  // ── Logout ───────────────────────────────────────────────
+  function doLogout() {
+    sessionStorage.clear();
+    google.accounts.id.disableAutoSelect();
+    location.reload();
+  }
+
+  // ── Carga de datos ───────────────────────────────────────
+  async function loadData() {
+    document.getElementById('loading').style.display    = 'block';
+    document.getElementById('toolbar').style.display    = 'none';
+    document.getElementById('table-wrap').style.display = 'none';
+    document.getElementById('err-box').style.display    = 'none';
+    ['cnt-total','cnt-active','cnt-soon','cnt-exp'].forEach(id =>
+      document.getElementById(id).textContent = '—');
+
+    try {
+      const url = `${CONFIG.APPS_SCRIPT_URL}?key=${CONFIG.API_KEY}`;
+      const res  = await fetch(url, { redirect: 'follow' });
+      const json = await res.json();
+
+      if (!json.ok) throw new Error(json.error || 'Error desconocido');
+
+      allData = json.data;
+      document.getElementById('cnt-total').textContent  = allData.length;
+      document.getElementById('cnt-active').textContent = allData.filter(r => r.status === 'Activo').length;
+      document.getElementById('cnt-soon').textContent   = allData.filter(r => r.status === 'Por vencer').length;
+      document.getElementById('cnt-exp').textContent    = allData.filter(r => r.status === 'Vencido').length;
+
+      const ts = new Date(json.generatedAt).toLocaleTimeString('es-AR',
+        { hour: '2-digit', minute: '2-digit' });
+      document.getElementById('last-update').textContent = `· Actualizado ${ts}`;
+
+      document.getElementById('toolbar').style.display    = 'flex';
+      document.getElementById('table-wrap').style.display = 'block';
+      renderTable();
+
+    } catch (e) {
+      const box = document.getElementById('err-box');
+      box.textContent = '⚠️ ' + e.message;
+      box.style.display = 'block';
+    } finally {
+      document.getElementById('loading').style.display = 'none';
+    }
+  }
+
+  // ── Tabla ────────────────────────────────────────────────
+  function renderTable() {
+    const q      = document.getElementById('buscar').value.toLowerCase();
+    const estado = document.getElementById('estado-filter').value;
+
+    filteredData = allData.filter(r => {
+      const txt = `${r.firstName} ${r.lastName} ${r.email} ${r.commission}`.toLowerCase();
+      return (!q || txt.includes(q)) && (!estado || r.status === estado);
+    });
+
+    const badgeClass = s =>
+      s === 'Activo' ? 'badge-active' : s === 'Por vencer' ? 'badge-soon' : 'badge-expired';
+    const daysClass = d => d < 0 ? 'days-late' : d <= 7 ? 'days-warn' : 'days-ok';
+    const daysText  = d =>
+      d < 0 ? `Venció hace ${Math.abs(d)}d` : d === 0 ? 'Vence hoy' : `${d}d`;
+
+    document.getElementById('tbody').innerHTML = filteredData.map((r, i) => `
+      <tr>
+        <td style="width:32px;text-align:center"><input type="checkbox" data-email="${r.email}" ${selectedEmails.has(r.email) ? 'checked' : ''} onchange="toggleRow(this)"></td>
+        <td style="color:var(--gray)">${i + 1}</td>
+        <td><b>${r.firstName}</b> ${r.lastName}</td>
+        <td style="color:var(--gray)">${r.email}</td>
+        <td>${r.commission}</td>
+        <td>${r.duration}</td>
+        <td>${r.startDate}</td>
+        <td>${r.endDate}</td>
+        <td><span class="badge ${badgeClass(r.status)}">${r.status}</span></td>
+        <td class="${daysClass(r.daysLeft)}">${daysText(r.daysLeft)}</td>
+      </tr>`).join('');
+
+    // Sync "select all" checkbox state
+    const chkAll = document.getElementById('chk-all');
+    if (chkAll) {
+      const allChecked = filteredData.length > 0 && filteredData.every(r => selectedEmails.has(r.email));
+      const someChecked = filteredData.some(r => selectedEmails.has(r.email));
+      chkAll.checked       = allChecked;
+      chkAll.indeterminate = !allChecked && someChecked;
+    }
+
+    updateSelUI();
+
+    document.getElementById('table-note').textContent =
+      filteredData.length === 0 ? 'Sin resultados.'
+      : filteredData.length < allData.length
+        ? `Mostrando ${filteredData.length} de ${allData.length} membresías.`
+        : `${allData.length} membresías en total.`;
+  }
+
+  // ── Selección ─────────────────────────────────────────────
+  function toggleRow(chk) {
+    const email = chk.dataset.email;
+    if (chk.checked) selectedEmails.add(email);
+    else             selectedEmails.delete(email);
+    updateSelUI();
+    // Sync header checkbox
+    const chkAll = document.getElementById('chk-all');
+    const allChecked = filteredData.length > 0 && filteredData.every(r => selectedEmails.has(r.email));
+    const someChecked = filteredData.some(r => selectedEmails.has(r.email));
+    chkAll.checked       = allChecked;
+    chkAll.indeterminate = !allChecked && someChecked;
+  }
+
+  function toggleAll(checked) {
+    filteredData.forEach(r => checked ? selectedEmails.add(r.email) : selectedEmails.delete(r.email));
+    // Update all visible row checkboxes
+    document.querySelectorAll('#tbody input[type=checkbox]').forEach(chk => {
+      chk.checked = checked;
+    });
+    updateSelUI();
+  }
+
+  function updateSelUI() {
+    const count = selectedEmails.size;
+    const btn   = document.getElementById('btn-sel');
+    const span  = document.getElementById('sel-count');
+    span.textContent = count;
+    btn.style.display = count > 0 ? 'inline-flex' : 'none';
+  }
+
+  // ── Export CSV ───────────────────────────────────────────
+  function csvBlob(rows) {
+    const headers = ['Nombre','Apellido','Email','Comisión','Duración',
+                     'Inicio','Vencimiento','Días restantes','Estado','Comentario'];
+    const fields  = ['firstName','lastName','email','commission','duration',
+                     'startDate','endDate','daysLeft','status','comentario'];
+    const esc = v => {
+      const s = String(v ?? '');
+      return (s.includes(',') || s.includes('"') || s.includes('\n'))
+        ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const csv = [headers.join(','), ...rows.map(r => fields.map(f => esc(r[f])).join(','))].join('\n');
+    return new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+  }
+
+  function downloadBlob(blob, filename) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+  }
+
+  function exportCSV(filter) {
+    const rows = filter === 'all' ? allData : allData.filter(r => r.status === filter);
+    downloadBlob(csvBlob(rows),
+      filter === 'all' ? 'coderpro_todas.csv'
+        : `coderpro_${filter.toLowerCase().replace(' ','_')}.csv`);
+  }
+
+  function exportSelected() {
+    const rows = allData.filter(r => selectedEmails.has(r.email));
+    downloadBlob(csvBlob(rows), 'coderpro_seleccionados.csv');
+  }
+</script>
+
+</body>
+</html>    #login-screen {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .login-card {
+      background: var(--white);
+      border-radius: 20px;
+      padding: 48px 40px;
+      width: 100%;
+      max-width: 400px;
+      box-shadow: 0 8px 40px rgba(38,7,0,0.13);
+      text-align: center;
+    }
+
+    .login-card .logo {
+      width: 60px; height: 60px;
+      background: var(--dark-org);
+      border-radius: 16px;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 22px;
+      font-size: 28px;
+    }
+
+    .login-card h1 {
+      font-size: 24px; font-weight: 800;
+      color: var(--dark-org); margin-bottom: 6px;
+    }
+
+    .login-card .subtitle {
+      color: var(--gray); font-size: 13px;
+      margin-bottom: 32px; line-height: 1.5;
+    }
+
+    .google-btn-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+
+    .login-err {
+      display: none;
+      background: #fff1f0;
+      border: 1px solid var(--red);
+      border-radius: 10px;
+      padding: 10px 14px;
+      color: var(--red);
+      font-size: 13px;
+      margin-top: 12px;
+      line-height: 1.4;
+    }
+
+    .login-footer {
+      margin-top: 24px;
+      font-size: 11px;
+      color: #bbb;
+    }
+
+    /* ── DASHBOARD ──────────────────────────────────────── */
+    #dashboard { display: none; }
+
+    .header {
+      background: var(--dark-org);
+      padding: 0 24px;
+      height: 56px;
+      display: flex; align-items: center; justify-content: space-between;
+      position: sticky; top: 0; z-index: 100;
+    }
+
+    .header-left { display: flex; align-items: center; gap: 10px; }
+    .header-left span { font-size: 20px; }
+    .header-left h2 { color: var(--white); font-size: 16px; font-weight: 700; }
+    .header-left small { color: rgba(255,255,255,0.45); font-size: 12px; margin-left: 6px; }
+
+    .header-right { display: flex; align-items: center; gap: 10px; }
+
+    .user-chip {
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 20px;
+      padding: 4px 12px 4px 4px;
+    }
+
+    .user-chip img {
+      width: 26px; height: 26px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+
+    .user-chip span {
+      color: var(--white);
+      font-size: 13px;
+      max-width: 160px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .btn-logout {
+      background: rgba(255,255,255,0.12);
+      color: var(--white);
+      border: none; border-radius: 8px;
+      padding: 6px 14px; font-size: 13px;
+      cursor: pointer; transition: background .2s;
+    }
+    .btn-logout:hover { background: rgba(255,255,255,0.22); }
+
+    .main { padding: 24px; max-width: 1200px; margin: 0 auto; }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .card {
+      background: var(--white);
+      border-radius: 12px;
+      padding: 16px 18px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+      border-top: 4px solid;
+    }
+    .card.all    { border-color: var(--orange); }
+    .card.active { border-color: var(--green);  }
+    .card.soon   { border-color: var(--amber);  }
+    .card.exp    { border-color: var(--red);    }
+    .card .num   { font-size: 32px; font-weight: 800; color: var(--dark-org); }
+    .card .lbl   { font-size: 12px; color: var(--gray); margin-top: 2px; }
+
+    .toolbar {
+      display: flex; gap: 10px;
+      flex-wrap: wrap; align-items: center;
+      margin-bottom: 16px;
+    }
+    .toolbar input {
+      flex: 1; min-width: 200px;
+      padding: 9px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px; font-size: 13px;
+      background: var(--white); outline: none;
+    }
+    .toolbar input:focus { border-color: var(--orange); }
+    .toolbar select {
+      padding: 9px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px; font-size: 13px;
+      background: var(--white); outline: none; cursor: pointer;
+    }
+
+    .btn {
+      padding: 9px 16px;
+      border: none; border-radius: 8px;
+      font-size: 13px; font-weight: 600;
+      cursor: pointer; white-space: nowrap;
+      transition: opacity .2s;
+    }
+    .btn:hover { opacity: .85; }
+    .btn-orange { background: var(--orange); color: var(--white); }
+    .btn-dark   { background: var(--dark-org); color: var(--white); }
+    .btn-yellow { background: var(--yellow); color: var(--white); }
     .btn-reload { background: var(--white); color: var(--dark-org); border: 1.5px solid var(--border); }
 
     .table-wrap {
